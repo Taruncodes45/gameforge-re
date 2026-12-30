@@ -17,7 +17,6 @@ To sharpen my binary analysis and reverse-engineering skills, I built an end-to-
 
 Built in pure **Python 3** and **native WebGL** (zero external dependencies) with unit tests and GitHub Actions CI.
 
-🔗 **Live 3D Demo:** https://taruncodes45.github.io/gameforge-re/
 🔗 **GitHub Repo:** https://github.com/Taruncodes45/gameforge-re
 
 #ReverseEngineering #BinaryAnalysis #CyberSecurity #Python #GameDev #InfoSec #OpenSource
