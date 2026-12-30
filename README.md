@@ -1,9 +1,12 @@
 # GameForge RE (SaveForge) — 3D Binary Game Save Reverse-Engineering Suite
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Live 3D Demo](https://img.shields.io/badge/Live%20Website-GitHub%20Pages-e59a3c?logo=githubpages&logoColor=white)](https://taruncodes45.github.io/gameforge-re/)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero%20External-10B981)](#quickstart)
-[![WebGL 3D](https://img.shields.io/badge/3D%20Engine-Native%20WebGL-e59a3c)](#1-launch-the-gameforge-3d-website--studio)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+> **Live 3D Website (Always Online):** **[https://taruncodes45.github.io/gameforge-re/](https://taruncodes45.github.io/gameforge-re/)**  
+> Runs directly in your browser using native WebGL + a bit-exact client-side binary/checksum engine, or locally via `python -m saveforge web`.
 
 **GameForge RE** (`saveforge`) is a self-contained, educational binary reverse-engineering project built around an original terminal RPG (**ChronoCrypt**) that persists player progress in an obfuscated, dual-checksummed `128-byte` `.sav` binary format.
 
@@ -216,7 +219,8 @@ saveforge-re/
 │   └── static/
 │       ├── index.html            # GameForge 3D Studio, Hex Map & User Guide Book
 │       ├── styles.css            # Studio typography, tilt cards & scroll animations
-│       └── engine3d.js           # Native WebGL Byte Dragon & 3D backdrop engine
+│       ├── engine3d.js           # Native WebGL Byte Dragon & 3D backdrop engine
+│       └── client_engine.js      # Pure-JS binary/checksum fallback for GitHub Pages
 ├── scripts/
 │   └── generate_samples.py       # Reproducible sample generator
 └── tests/

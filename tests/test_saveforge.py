@@ -158,7 +158,11 @@ class TestSaveForgeWebAPI(unittest.TestCase):
             self.assertIn("Byte Dragon", html)
             self.assertIn("bg3d", html)
             self.assertIn("canvas3d", html)
-            self.assertIn("/static/engine3d.js", html)
+            self.assertIn("static/engine3d.js", html)
+            self.assertIn("static/client_engine.js", html)
+
+        with urlopen(f"http://127.0.0.1:{self.port}/static/client_engine.js", timeout=5) as ce_resp:
+            self.assertIn("GameForgeClient", ce_resp.read().decode("utf-8"))
 
         with urlopen(f"http://127.0.0.1:{self.port}/static/styles.css", timeout=5) as css_resp:
             css_src = css_resp.read().decode("utf-8")

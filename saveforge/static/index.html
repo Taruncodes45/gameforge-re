@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="static/styles.css" />
 </head>
 <body>
   <canvas id="bg3d" aria-hidden="true"></canvas>
@@ -471,8 +471,62 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="/static/engine3d.js"></script>
+  <script src="static/client_engine.js"></script>
+  <script src="static/engine3d.js"></script>
   <script>
+    let useStaticFallback = false;
+
+    async function fetchSampleStatic(name) {
+      const res = await fetch("samples/" + encodeURIComponent(name));
+      if (!res.ok) throw new Error("Sample not found: " + name);
+      const buf = new Uint8Array(await res.arrayBuffer());
+      return window.GameForgeClient.inspectBytes(buf);
+    }
+
+    async function apiSamples() {
+      if (!useStaticFallback) {
+        try {
+          const res = await fetch("api/samples");
+          if (res.ok && (res.headers.get("content-type") || "").includes("json")) {
+            return await res.json();
+          }
+        } catch (_e) { /* fall back to static client engine */ }
+        useStaticFallback = true;
+      }
+      return { samples: window.GameForgeClient.samples, schema: window.GameForgeClient.schema };
+    }
+
+    async function apiSample(name) {
+      if (!useStaticFallback) {
+        try {
+          const res = await fetch("api/sample/" + encodeURIComponent(name));
+          if (res.ok && (res.headers.get("content-type") || "").includes("json")) {
+            return await res.json();
+          }
+        } catch (_e) { /* fall back */ }
+        useStaticFallback = true;
+      }
+      return await fetchSampleStatic(name);
+    }
+
+    async function apiPost(endpoint, payload) {
+      if (!useStaticFallback) {
+        try {
+          const res = await fetch("api/" + endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (res.ok || res.status === 400) return await res.json();
+        } catch (_e) { /* fall back */ }
+        useStaticFallback = true;
+      }
+      if (endpoint === "inspect") return window.GameForgeClient.inspectB64(payload.raw_b64);
+      if (endpoint === "edit") return window.GameForgeClient.editB64(payload.raw_b64, payload.edits);
+      if (endpoint === "repair") return window.GameForgeClient.repairB64(payload.raw_b64);
+      if (endpoint === "diff") return window.GameForgeClient.diffB64(payload.raw_a_b64, payload.raw_b_b64, payload.decrypt);
+      throw new Error("Unsupported endpoint: " + endpoint);
+    }
     let currentBundle = null;
     let showDecrypted = false;
     let isExploded = false;
@@ -811,12 +865,7 @@
     }
 
     async function inspectRawBytes(rawArr, toastMsg = null, opts = {}) {
-      const res = await fetch("/api/inspect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ raw_b64: bytesToB64(rawArr) }),
-      });
-      const data = await res.json();
+      const data = await apiPost("inspect", { raw_b64: bytesToB64(rawArr) });
       if (data.error) {
         showToast("Error: " + data.error);
         return;
@@ -859,8 +908,7 @@
     }
 
     async function loadSamplesList() {
-      const res = await fetch("/api/samples");
-      const data = await res.json();
+      const data = await apiSamples();
       const sel = document.getElementById("sampleSelect");
       const selA = document.getElementById("diffSampleA");
       const selB = document.getElementById("diffSampleB");
@@ -888,8 +936,7 @@
 
     async function loadSample(name, notify = true) {
       currentFilename = name;
-      const res = await fetch("/api/sample/" + encodeURIComponent(name));
-      renderBundle(await res.json());
+      renderBundle(await apiSample(name));
       if (notify) showToast(`Loaded ${prettySample(name)}`);
     }
 
@@ -959,30 +1006,21 @@
         },
         inventory: { relic_mask: relicMask, bag_counts: bagCounts },
       };
-      const res = await fetch("/api/edit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ raw_b64: currentBundle.raw_b64, edits }),
-      });
-      renderBundle(await res.json(), { flashChanges: true });
+      const edited = await apiPost("edit", { raw_b64: currentBundle.raw_b64, edits });
+      renderBundle(edited, { flashChanges: true });
       showToast("Save patched, encrypted & re-signed.");
     }
 
     async function repairCurrentSave() {
       if (!currentBundle) return;
-      const res = await fetch("/api/repair", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ raw_b64: currentBundle.raw_b64 }),
-      });
-      renderBundle(await res.json());
+      const repaired = await apiPost("repair", { raw_b64: currentBundle.raw_b64 });
+      renderBundle(repaired);
       showToast("Checksums repaired (CRC-32 & Rolling-16 valid).");
     }
 
     async function resolveDiffB64(choice) {
       if (choice === "current") return currentBundle.raw_b64;
-      const res = await fetch("/api/sample/" + encodeURIComponent(choice));
-      const data = await res.json();
+      const data = await apiSample(choice);
       return data.raw_b64;
     }
 
@@ -992,12 +1030,7 @@
       const choiceB = document.getElementById("diffSampleB").value;
       const decrypt = document.getElementById("diffDecryptChk").checked;
       const [rawA, rawB] = await Promise.all([resolveDiffB64(choiceA), resolveDiffB64(choiceB)]);
-      const diffRes = await fetch("/api/diff", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ raw_a_b64: rawA, raw_b_b64: rawB, decrypt }),
-      });
-      const data = await diffRes.json();
+      const data = await apiPost("diff", { raw_a_b64: rawA, raw_b_b64: rawB, decrypt });
       const box = document.getElementById("diffResults");
       if (!data.hunks.length) {
         box.innerHTML = `<div class="diff-hunk">Identical ${decrypt ? "decrypted" : "raw"} buffers — 0 differences.</div>`;
