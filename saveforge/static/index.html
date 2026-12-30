@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GameForge — 3D Binary Save Debugger & Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <canvas id="bg3d" aria-hidden="true"></canvas>
+
+  <div class="page-layer">
+    <div class="header-wrap">
+      <header>
+        <a href="#hero" class="brand">
+          <div class="logo-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round">
+              <path d="M12 2L20 6.5V17.5L12 22L4 17.5V6.5L12 2Z" />
+              <path d="M12 22V12" />
+              <path d="M20 6.5L12 12L4 6.5" />
+            </svg>
+          </div>
+          <div class="brand-stack">
+            <span class="brand-title">GameForge</span>
+            <span class="brand-sub">Save Format Workbench</span>
+          </div>
+        </a>
+
+        <div class="nav-center">
+          <nav class="nav-links" aria-label="Site sections">
+            <a href="#hero" class="active">Overview</a>
+            <a href="#studio">Studio</a>
+            <a href="#architecture">Format</a>
+            <a href="#guidebook">Guide Book</a>
+          </nav>
+
+          <div class="header-dock">
+            <span id="statusBadge" class="badge">Loading...</span>
+            <span class="dock-sep"></span>
+            <select id="sampleSelect" class="dock-select" aria-label="Choose sample save" onchange="loadSelectedSample()"></select>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <label class="file-btn icon-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            Upload
+            <input id="fileInput" type="file" accept=".sav,.bin" style="display:none" />
+          </label>
+          <button class="primary icon-btn" onclick="downloadSave()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Export .sav
+          </button>
+        </div>
+      </header>
+      <div id="scrollProgress" class="scroll-progress"></div>
+    </div>
+
+    <!-- Minimal Right-Edge Page Scroll Rail -->
+    <aside class="scroll-rail" aria-label="Section progress">
+      <a href="#hero" class="rail-dot active" title="Overview" aria-label="Jump to Overview"></a>
+      <a href="#studio" class="rail-dot" title="Studio" aria-label="Jump to Studio"></a>
+      <a href="#architecture" class="rail-dot" title="Format" aria-label="Jump to Format"></a>
+      <a href="#guidebook" class="rail-dot" title="Guide Book" aria-label="Jump to Guide Book"></a>
+    </aside>
+
+    <main class="container">
+      <!-- HERO -->
+      <section id="hero" class="site-section">
+        <div class="hero-grid">
+          <div>
+            <span class="section-label">ChronoCrypt Binary Tooling</span>
+            <h1 class="hero-title">
+              Inspect and edit <span>binary game saves</span> in 3D.
+            </h1>
+            <p class="hero-desc">
+              A visual reverse-engineering workbench for 128-byte save cartridges. Rotate the binary structure, strip the seeded XOR keystream, and recompute dual checksums in real time.
+            </p>
+            <div class="hero-cta-row">
+              <a href="#studio" class="cta-link primary">Open 3D Studio</a>
+              <a href="#guidebook" class="cta-link">Read Guide Book</a>
+            </div>
+            <div class="hero-specs">
+              <div class="metric-box">
+                <div class="metric-val">128 Bytes</div>
+                <div class="metric-lbl">Little-endian struct layout</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-val">LCG-32 Stream</div>
+                <div class="metric-lbl">Seeded XOR payload layer</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-val">CRC-32 + Roll-16</div>
+                <div class="metric-lbl">Dual integrity verification</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card tilt-3d">
+            <div class="card-header">
+              <span class="card-title">Loaded Save Summary</span>
+              <span id="overviewSeedBadge" class="badge warn">Seed -</span>
+            </div>
+
+            <div class="hero-showcase">
+              <div class="relic-3d-box" title="3D Relic Emblem">
+                <canvas id="relic3d"></canvas>
+              </div>
+              <div class="hero-meta">
+                <h2 class="hero-name" id="ovHeroName">-</h2>
+                <div class="hero-sub" id="ovHeroSub">-</div>
+                <div class="hp-track"><div id="ovHpFill" class="hp-fill" style="width:100%"></div></div>
+                <div class="mini-stats">
+                  <span class="badge warn" id="ovGold">-</span>
+                  <span class="badge" id="ovStats">-</span>
+                  <span class="badge teal" id="ovRelics">-</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="explain-stack">
+              <div class="explain-card c-cyan" onclick="jumpToStudioLayer(0)">
+                <div class="explain-head">
+                  <span>Header &amp; Seed (0x00..0x0F)</span>
+                  <span class="badge">16B Plaintext</span>
+                </div>
+                <div class="explain-desc">Holds the CSAV signature, schema version, difficulty, playtime, and XOR seed.</div>
+              </div>
+
+              <div class="explain-card c-amber" onclick="jumpToStudioLayer(2)">
+                <div class="explain-head">
+                  <span>Hero Payload (0x10..0x77)</span>
+                  <span id="ovLockPill" class="badge warn">XOR Protected</span>
+                </div>
+                <div class="explain-desc">Stores name, stats, gold, experience, unlocked relics, and bag item counts.</div>
+              </div>
+
+              <div class="explain-card c-emerald" id="ovSealCard" onclick="jumpToStudioLayer(3)">
+                <div class="explain-head">
+                  <span>Checksum Seal (0x78..0x7F)</span>
+                  <span id="ovSealPill" class="badge ok">CRC-32 + Roll-16 OK</span>
+                </div>
+                <div class="explain-desc" id="ovSealDesc">Both footer checksums match the file contents.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STUDIO -->
+      <section id="studio" class="site-section reveal">
+        <div class="section-head">
+          <div>
+            <span class="section-label">Workbench</span>
+            <h2>3D Reverse-Engineering Studio</h2>
+            <p>Rotate the cartridge model, inspect encrypted vs. plaintext bytes, modify hero fields, or compare two save files.</p>
+          </div>
+          <nav class="tabs" role="tablist">
+            <button class="tab-btn active" data-tab="tab-overview" onclick="switchTab('tab-overview', this)">3D Vault</button>
+            <button class="tab-btn" data-tab="tab-editor" onclick="switchTab('tab-editor', this)">Save Editor</button>
+            <button class="tab-btn" data-tab="tab-hex" onclick="switchTab('tab-hex', this)">Hex &amp; Checksums</button>
+            <button class="tab-btn" data-tab="tab-diff" onclick="switchTab('tab-diff', this)">Diff Analyzer</button>
+          </nav>
+        </div>
+
+        <div id="tab-overview" class="tab-pane active">
+          <div class="grid-overview">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Byte Dragon (WebGL)</span>
+                <span id="vaultModeBadge" class="badge">XOR Shield: Locked</span>
+              </div>
+              <div id="stage3d" class="stage-3d">
+                <canvas id="canvas3d"></canvas>
+                <canvas id="hud3d"></canvas>
+                <div class="stage-layer-pill" id="stageLayerPill">Hover a plate to inspect byte</div>
+                <div class="stage-hint">Byte Dragon • 104 armor plates • Drag to orbit</div>
+              </div>
+              <div class="controls-3d">
+                <button onclick="toggleExplode3D()" id="explodeBtn">Explode Layers</button>
+                <button class="primary" onclick="toggleXorShield3D()" id="xorShieldBtn">Unlock XOR Shield</button>
+                <button class="danger" onclick="simulateTamper()">Simulate Tamper</button>
+                <button class="emerald" onclick="repairCurrentSave()">Repair Checksums</button>
+              </div>
+            </div>
+
+            <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="card-header">
+                  <span class="card-title">Checksum Solver</span>
+                  <span id="checksumSummary" class="badge">-</span>
+                </div>
+                <p style="margin:0 0 12px; font-size:13px; color:var(--muted);">
+                  Tests common CRC-32 and 16-bit rolling sum hypotheses against the footer bytes in real time:
+                </p>
+                <div id="hypoList" class="hypo-list"></div>
+              </div>
+
+              <div class="controls-3d" style="margin-top:16px;">
+                <button class="primary" onclick="switchTab('tab-editor')">Edit Hero Stats</button>
+                <button onclick="switchTab('tab-hex')">Open Hex Map</button>
+                <button onclick="switchTab('tab-diff')">Compare Files</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-editor" class="tab-pane">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header">
+              <span class="card-title">Quick Presets</span>
+              <button class="primary" onclick="applyEdits()">Patch &amp; Re-Sign Save</button>
+            </div>
+            <div class="preset-row">
+              <button onclick="applyPreset('starter')">Starter Boost (Lv.5, 500G)</button>
+              <button onclick="applyPreset('boss')">Boss Ready (Lv.35, 25,000G)</button>
+              <button onclick="applyPreset('relics')">Unlock All 8 Relics</button>
+              <button onclick="applyPreset('seed')">Rotate XOR Seed</button>
+            </div>
+          </div>
+
+          <div class="grid-equal">
+            <div class="card">
+              <div class="card-header"><span class="card-title">Hero Attributes</span></div>
+              <div class="form-grid">
+                <label class="field">Hero Name (0x10)<input id="fHeroName" maxlength="15" /></label>
+                <label class="field">Difficulty (0x06)
+                  <select id="fDifficulty">
+                    <option value="0">Normal</option>
+                    <option value="1">Hard</option>
+                    <option value="2">Nightmare</option>
+                  </select>
+                </label>
+                <label class="field">Level (0x20)<input id="fLevel" type="number" min="1" max="99" /></label>
+                <label class="field">Dungeon Floor (0x2A)<input id="fFloor" type="number" min="1" max="999" /></label>
+                <label class="field">Current HP (0x22)<input id="fHp" type="number" min="0" max="65535" /></label>
+                <label class="field">Max HP (0x24)<input id="fMaxHp" type="number" min="1" max="65535" /></label>
+                <label class="field">Attack (0x26)<input id="fAttack" type="number" min="0" max="65535" /></label>
+                <label class="field">Defense (0x28)<input id="fDefense" type="number" min="0" max="65535" /></label>
+                <label class="field">XP (0x2C)<input id="fXp" type="number" min="0" /></label>
+                <label class="field">Gold (0x30)<input id="fGold" type="number" min="0" /></label>
+                <label class="field">Monsters Slain (0x40)<input id="fMonstersSlain" type="number" min="0" /></label>
+                <label class="field">Steps Taken (0x44)<input id="fStepsTaken" type="number" min="0" /></label>
+                <label class="field">Playtime Sec (0x0C)<input id="fPlaytimeSec" type="number" min="0" /></label>
+                <label class="field">XOR Seed Hex (0x08)<input id="fXorSeed" /></label>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:18px;">
+              <div class="card">
+                <div class="card-header">
+                  <span class="card-title">Relic Bitmask (0x34)</span>
+                  <span id="relicMaskBadge" class="badge">0x00000000</span>
+                </div>
+                <div id="relicGrid" class="relic-grid"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <span class="card-title">Bag Inventory (0x38..0x3F)</span>
+                  <span class="badge">8 Slots</span>
+                </div>
+                <div id="bagGrid" class="bag-grid"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-hex" class="tab-pane">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">128-Byte Hex Map</span>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button id="toggleDecryptBtn" onclick="toggleDecryptView()">View: Encrypted</button>
+                  <button class="danger" onclick="simulateTamper()">Simulate Tamper</button>
+                  <button class="emerald" onclick="repairCurrentSave()">Repair</button>
+                </div>
+              </div>
+
+              <div class="legend">
+                <span><i class="dot" style="background:#2dd4bf"></i>Header (0x00)</span>
+                <span><i class="dot" style="background:#e59a3c"></i>XOR Seed (0x08)</span>
+                <span><i class="dot" style="background:#34d399"></i>Payload (0x10..0x77)</span>
+                <span><i class="dot" style="background:#f87171"></i>Checksums (0x78..0x7D)</span>
+                <span><i class="dot" style="background:#a78bfa"></i>Footer (0x7E)</span>
+              </div>
+
+              <div id="hexGrid" class="hex-grid"></div>
+              <div id="inspectorBar" class="inspector-bar">
+                <span>Hover or click any byte to inspect its offset, type, and field.</span>
+              </div>
+              <div class="byte-editor-bar">
+                <div>
+                  <strong>Raw Byte Patcher:</strong>
+                  <span id="selectedByteInfo" style="color:var(--accent);">Select a byte (e.g. 0x30)</span>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <input id="rawByteInput" placeholder="FF" maxlength="2" style="width:62px; text-align:center; text-transform:uppercase;" />
+                  <button onclick="patchSelectedByte()">Write Byte</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Struct Layout Table</span>
+                <span class="badge">Little-Endian</span>
+              </div>
+              <div class="scroll-box" style="max-height:460px;">
+                <table class="schema-table">
+                  <thead><tr><th>Offset</th><th>Field</th><th>Type</th><th>Size</th></tr></thead>
+                  <tbody id="schemaBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-diff" class="tab-pane">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Differential Byte Analyzer</span>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <select id="diffSampleA"></select>
+                <span style="color:var(--muted); font-size:12px;">vs</span>
+                <select id="diffSampleB"></select>
+                <label style="display:flex; align-items:center; gap:6px; font-size:12px; cursor:pointer;">
+                  <input id="diffDecryptChk" type="checkbox" checked />
+                  Decrypt Payload First
+                </label>
+                <button class="primary" onclick="runDiffLab()">Run Diff</button>
+              </div>
+            </div>
+            <p style="margin:0 0 12px; font-size:13px; color:var(--muted);">
+              Compare two save files across rotating XOR seeds to isolate changed field offsets.
+            </p>
+            <div id="diffResults" class="diff-list">
+              <div class="diff-hunk">Click Run Diff to compare two saves byte-by-byte.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BINARY ARCHITECTURE -->
+      <section id="architecture" class="site-section reveal">
+        <div class="section-head">
+          <div>
+            <span class="section-label">Specification</span>
+            <h2>128-Byte Binary Format</h2>
+            <p>Click any region card to focus that layer inside the 3D Studio.</p>
+          </div>
+        </div>
+
+        <div class="arch-grid">
+          <div class="card tilt-3d arch-card" onclick="jumpToStudioLayer(0)">
+            <div>
+              <span class="badge teal">0x00 .. 0x07 (8B)</span>
+              <h3>Cartridge Header</h3>
+              <p>Plaintext CSAV magic bytes, format version, and difficulty flag in little-endian order.</p>
+            </div>
+            <span class="badge">Inspect Header</span>
+          </div>
+
+          <div class="card tilt-3d arch-card" onclick="jumpToStudioLayer(1)">
+            <div>
+              <span class="badge warn">0x08 .. 0x0F (8B)</span>
+              <h3>XOR Seed &amp; Playtime</h3>
+              <p>32-bit LCG keystream seed rotated on every save, paired with total playtime in seconds.</p>
+            </div>
+            <span class="badge warn">Inspect Seed</span>
+          </div>
+
+          <div class="card tilt-3d arch-card" onclick="jumpToStudioLayer(2)">
+            <div>
+              <span class="badge ok">0x10 .. 0x77 (104B)</span>
+              <h3>Obfuscated Payload</h3>
+              <p>Hero name, level, vitals, gold, experience, 8-bit relic bitmask, and 8 bag item slots.</p>
+            </div>
+            <span class="badge ok">Inspect Payload</span>
+          </div>
+
+          <div class="card tilt-3d arch-card" onclick="jumpToStudioLayer(3)">
+            <div>
+              <span class="badge bad">0x78 .. 0x7F (8B)</span>
+              <h3>Dual Checksum Seal</h3>
+              <p>IEEE CRC-32 over raw bytes 0x00..0x77 plus a masked Rolling-16 sum over decrypted payload.</p>
+            </div>
+            <span class="badge bad">Inspect Seal</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- USER GUIDE BOOK -->
+      <section id="guidebook" class="site-section reveal">
+        <div class="section-head">
+          <div>
+            <span class="section-label">User Guide Book</span>
+            <h2>Guided Reverse-Engineering Exercises</h2>
+            <p>Walk through the core workflows directly in the studio or via the command-line tools.</p>
+          </div>
+        </div>
+
+        <div class="guide-grid">
+          <div class="guide-step tilt-3d">
+            <div>
+              <h3>1. Peel Back the XOR Keystream</h3>
+              <p style="margin-top:6px;">Bytes 0x10..0x77 are scrambled with a 32-bit LCG stream seeded by 0x08..0x0B. Unlock the shield to reveal plaintext ASCII and zero padding.</p>
+            </div>
+            <button class="primary" onclick="guideStepDecrypt()">Run Exercise 1</button>
+          </div>
+
+          <div class="guide-step tilt-3d">
+            <div>
+              <h3>2. Break &amp; Repair Checksums</h3>
+              <p style="margin-top:6px;">Modifying byte 0x30 invalidates both CRC-32 and Rolling-16. Simulate a tamper and watch the solver detect and repair it.</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="danger" onclick="guideStepTamper()">Simulate Tamper</button>
+              <button class="emerald" onclick="repairCurrentSave()">Repair Seal</button>
+            </div>
+          </div>
+
+          <div class="guide-step tilt-3d">
+            <div>
+              <h3>3. Differential Byte Discovery</h3>
+              <p style="margin-top:6px;">Compare Starter Hero against Midgame Rogue. Decrypting both payloads isolates exact offsets for gold, XP, and relics.</p>
+            </div>
+            <button class="primary" onclick="guideStepDiff()">Run Exercise 3</button>
+          </div>
+
+          <div class="guide-step tilt-3d">
+            <div>
+              <h3>4. Terminal &amp; Mini-RPG Workflow</h3>
+              <p style="margin-top:6px;">Play ChronoCrypt in your terminal, inspect its save file, or patch fields from the CLI:</p>
+            </div>
+            <div class="guide-code">python -m game.chrono_crypt<br/>python -m saveforge inspect samples/starter_hero.sav --hex --decrypt<br/>python -m saveforge edit saves/hero.sav --gold 99999 --relic-mask 0xFF</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div>
+          <strong style="font-size:15px;">GameForge</strong>
+          <span style="color:var(--muted); font-size:13px; margin-left:10px;">
+            Educational Binary Save Reverse-Engineering Suite (MIT License)
+          </span>
+        </div>
+        <div class="footer-links">
+          <a href="#hero">Overview</a>
+          <a href="#studio">Studio</a>
+          <a href="#architecture">Format</a>
+          <a href="#guidebook">Guide Book</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/static/engine3d.js"></script>
+  <script>
+    let currentBundle = null;
+    let showDecrypted = false;
+    let isExploded = false;
+    let tamperedOffsets = [];
+    let currentFilename = "starter_hero.sav";
+    let selectedOffset = null;
+    let toastTimer = null;
+
+    function syncDragonFromAppState(changedOffsets = []) {
+      if (!currentBundle) return;
+      const integ = currentBundle.parsed.integrity;
+      const ownedCount = currentBundle.parsed.inventory.relics.filter(r => r.owned).length;
+      if (integ.is_valid) {
+        tamperedOffsets = [];
+      } else if (tamperedOffsets.length === 0) {
+        tamperedOffsets = [0x30, 0x31];
+      }
+      window.GameForge3D.syncState({
+        isValid: integ.is_valid,
+        isUnlocked: showDecrypted,
+        isExploded: isExploded,
+        relicCount: ownedCount,
+        rawBytes: currentBundle.raw_bytes,
+        decBytes: currentBundle.decrypted_bytes,
+        tamperedOffsets: tamperedOffsets,
+        changedOffsets: changedOffsets,
+      });
+    }
+
+    const FIELD_LABELS = {
+      magic: "Magic",
+      version: "Version",
+      difficulty: "Difficulty",
+      xor_seed: "XOR Seed",
+      playtime_sec: "Playtime",
+      hero_name: "Hero Name",
+      level: "Level",
+      hp: "HP",
+      max_hp: "Max HP",
+      attack: "Attack",
+      defense: "Defense",
+      floor: "Floor",
+      xp: "XP",
+      gold: "Gold",
+      relic_mask: "Relic Mask",
+      bag_counts: "Bag Counts",
+      monsters_slain: "Monsters Slain",
+      steps_taken: "Steps Taken",
+      reserved: "Reserved",
+      crc32: "CRC-32",
+      rolling16: "Rolling-16",
+      end_magic: "End Magic",
+    };
+
+    function prettyField(name) {
+      return FIELD_LABELS[name] || name.replace(/_/g, " ");
+    }
+
+    function prettySample(filename) {
+      return filename
+        .replace(/\.sav$/i, "")
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, c => c.toUpperCase()) + " (.sav)";
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(tabId).classList.add("active");
+      if (btn) btn.classList.add("active");
+      else {
+        const match = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+        if (match) match.classList.add("active");
+      }
+    }
+
+    function toggleExplode3D() {
+      isExploded = !isExploded;
+      document.getElementById("explodeBtn").textContent = isExploded ? "Collapse Layers" : "Explode Layers";
+      syncDragonFromAppState();
+    }
+
+    function toggleXorShield3D() {
+      toggleDecryptView();
+    }
+
+    function jumpToStudioLayer(idx) {
+      switchTab("tab-overview");
+      if (idx === 2 && !isExploded) {
+        isExploded = true;
+        document.getElementById("explodeBtn").textContent = "Collapse Layers";
+        syncDragonFromAppState();
+      }
+      document.getElementById("studio").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function regionForOffset(off, schema) {
+      for (const f of schema) {
+        if (off >= f.offset_int && off < f.offset_int + f.size) return f;
+      }
+      return null;
+    }
+
+    function renderSchemaTable(schema) {
+      const tbody = document.getElementById("schemaBody");
+      tbody.innerHTML = schema.map(f =>
+        `<tr onclick="selectOffset(${f.offset_int})" style="cursor:pointer;">
+          <td>${f.offset}</td>
+          <td><span class="badge reg-${f.region}" style="padding:2px 6px;">${prettyField(f.name)}</span></td>
+          <td>${f.dtype}</td>
+          <td>${f.size}B</td>
+        </tr>`
+      ).join("");
+    }
+
+    function updateInspectorBar(idx) {
+      if (!currentBundle) return;
+      const bytes = showDecrypted ? currentBundle.decrypted_bytes : currentBundle.raw_bytes;
+      const b = bytes[idx];
+      const meta = regionForOffset(idx, currentBundle.schema);
+      const bar = document.getElementById("inspectorBar");
+      const offHex = "0x" + idx.toString(16).padStart(2, "0").toUpperCase();
+      const valHex = "0x" + b.toString(16).padStart(2, "0").toUpperCase();
+      if (meta) {
+        bar.innerHTML = `<span><strong>${offHex}</strong> = ${valHex} (dec ${b})</span>`
+          + `<span>Field: <strong>${prettyField(meta.name)}</strong> (${meta.dtype}, ${meta.size}B)</span>`;
+      }
+    }
+
+    function selectOffset(idx) {
+      selectedOffset = idx;
+      const bytes = showDecrypted ? currentBundle.decrypted_bytes : currentBundle.raw_bytes;
+      const meta = regionForOffset(idx, currentBundle.schema);
+      const offHex = "0x" + idx.toString(16).padStart(2, "0").toUpperCase();
+      const valHex = bytes[idx].toString(16).padStart(2, "0").toUpperCase();
+      document.getElementById("selectedByteInfo").textContent =
+        `${offHex} (${meta ? prettyField(meta.name) : "byte"}) = 0x${valHex}`;
+      document.getElementById("rawByteInput").value = valHex;
+      updateInspectorBar(idx);
+      renderHexGrid();
+    }
+
+    function renderHexGrid() {
+      const grid = document.getElementById("hexGrid");
+      if (!currentBundle) return;
+      const bytes = showDecrypted ? currentBundle.decrypted_bytes : currentBundle.raw_bytes;
+      const schema = currentBundle.schema;
+      const selectedMeta = selectedOffset !== null ? regionForOffset(selectedOffset, schema) : null;
+      grid.innerHTML = "";
+
+      for (let row = 0; row < bytes.length; row += 16) {
+        const rowEl = document.createElement("div");
+        rowEl.className = "hex-row";
+
+        const offEl = document.createElement("span");
+        offEl.className = "hex-offset";
+        offEl.textContent = "0x" + row.toString(16).padStart(2, "0").toUpperCase();
+        rowEl.appendChild(offEl);
+
+        let ascii = "";
+        for (let col = 0; col < 16; col++) {
+          const idx = row + col;
+          const b = bytes[idx];
+          const meta = regionForOffset(idx, schema);
+          const span = document.createElement("span");
+          let cls = "hex-byte " + (meta ? "reg-" + meta.region : "");
+          if (selectedMeta && meta && meta.name === selectedMeta.name) cls += " in-field";
+          if (selectedOffset === idx) cls += " selected";
+          span.className = cls;
+          span.textContent = b.toString(16).padStart(2, "0").toUpperCase();
+          span.onmouseenter = () => updateInspectorBar(idx);
+          span.onclick = () => selectOffset(idx);
+          rowEl.appendChild(span);
+          ascii += (b >= 32 && b < 127) ? String.fromCharCode(b) : ".";
+        }
+
+        const ascEl = document.createElement("span");
+        ascEl.className = "hex-ascii";
+        ascEl.textContent = ascii;
+        rowEl.appendChild(ascEl);
+        grid.appendChild(rowEl);
+      }
+    }
+
+    function renderBundle(bundle, opts = {}) {
+      const prevBundle = currentBundle;
+      currentBundle = bundle;
+      const p = bundle.parsed;
+      const integ = p.integrity;
+      const ownedCount = p.inventory.relics.filter(r => r.owned).length;
+
+      const changedOffsets = [];
+      if (opts.flashChanges && prevBundle) {
+        const a = prevBundle.decrypted_bytes;
+        const b = bundle.decrypted_bytes;
+        for (let off = 0x10; off < 0x78; off++) {
+          if (a[off] !== b[off]) changedOffsets.push(off);
+        }
+      }
+      if (!integ.is_valid && opts.tamperOffset !== undefined) {
+        tamperedOffsets = [opts.tamperOffset];
+      }
+      syncDragonFromAppState(changedOffsets);
+
+      const badge = document.getElementById("statusBadge");
+      badge.textContent = integ.is_valid ? "CHECKSUMS VALID" : "TAMPERED";
+      badge.className = "badge " + (integ.is_valid ? "ok" : "bad");
+      badge.classList.remove("flash-pop");
+      void badge.offsetWidth;
+      badge.classList.add("flash-pop");
+
+      document.getElementById("ovHeroName").textContent = `${p.hero.hero_name} (Lv.${p.hero.level})`;
+      document.getElementById("ovHeroSub").textContent = `${p.header.difficulty_name} / Floor ${p.hero.floor} / HP ${p.hero.hp} of ${p.hero.max_hp}`;
+      const hpPct = p.hero.max_hp > 0 ? Math.min(100, Math.round((p.hero.hp / p.hero.max_hp) * 100)) : 0;
+      document.getElementById("ovHpFill").style.width = hpPct + "%";
+      document.getElementById("ovGold").textContent = `${p.hero.gold.toLocaleString()} Gold`;
+      document.getElementById("ovStats").textContent = `ATK ${p.hero.attack} / DEF ${p.hero.defense}`;
+      document.getElementById("ovRelics").textContent = `${ownedCount}/8 Relics`;
+      document.getElementById("overviewSeedBadge").textContent = `Seed ${p.header.xor_seed_hex}`;
+
+      const sealCard = document.getElementById("ovSealCard");
+      const sealPill = document.getElementById("ovSealPill");
+      const sealDesc = document.getElementById("ovSealDesc");
+      if (integ.is_valid) {
+        sealCard.className = "explain-card c-emerald";
+        sealPill.className = "badge ok";
+        sealPill.textContent = "CRC-32 + Roll-16 OK";
+        sealDesc.textContent = `Valid (${integ.stored_crc32} / ${integ.stored_rolling16}). Accepted cleanly by ChronoCrypt.`;
+      } else {
+        sealCard.className = "explain-card c-rose";
+        sealPill.className = "badge bad";
+        sealPill.textContent = "TAMPER DETECTED";
+        sealDesc.textContent = "Checksums do not match. Click Repair Checksums in the Studio to recalculate.";
+      }
+
+      document.getElementById("checksumSummary").textContent =
+        `CRC32 ${integ.stored_crc32} | Roll16 ${integ.stored_rolling16}`;
+
+      document.getElementById("fHeroName").value = p.hero.hero_name;
+      document.getElementById("fDifficulty").value = String(p.header.difficulty);
+      document.getElementById("fLevel").value = p.hero.level;
+      document.getElementById("fFloor").value = p.hero.floor;
+      document.getElementById("fHp").value = p.hero.hp;
+      document.getElementById("fMaxHp").value = p.hero.max_hp;
+      document.getElementById("fAttack").value = p.hero.attack;
+      document.getElementById("fDefense").value = p.hero.defense;
+      document.getElementById("fXp").value = p.hero.xp;
+      document.getElementById("fGold").value = p.hero.gold;
+      document.getElementById("fMonstersSlain").value = p.hero.monsters_slain;
+      document.getElementById("fStepsTaken").value = p.hero.steps_taken;
+      document.getElementById("fPlaytimeSec").value = p.header.playtime_sec;
+      document.getElementById("fXorSeed").value = p.header.xor_seed_hex;
+
+      document.getElementById("relicMaskBadge").textContent = p.inventory.relic_mask_hex;
+      const relicGrid = document.getElementById("relicGrid");
+      relicGrid.innerHTML = "";
+      for (const r of p.inventory.relics) {
+        const lbl = document.createElement("label");
+        lbl.className = "relic-item";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = r.owned;
+        cb.dataset.bit = r.bit;
+        cb.onchange = updateRelicMaskBadge;
+        lbl.appendChild(cb);
+        lbl.appendChild(document.createTextNode(r.name));
+        relicGrid.appendChild(lbl);
+      }
+
+      const bagGrid = document.getElementById("bagGrid");
+      bagGrid.innerHTML = "";
+      for (const item of p.inventory.bag) {
+        const lbl = document.createElement("label");
+        lbl.className = "field";
+        lbl.textContent = item.name;
+        const inp = document.createElement("input");
+        inp.type = "number";
+        inp.min = "0";
+        inp.max = "255";
+        inp.value = item.count;
+        inp.dataset.slot = item.slot;
+        lbl.appendChild(inp);
+        bagGrid.appendChild(lbl);
+      }
+
+      const hypoList = document.getElementById("hypoList");
+      hypoList.innerHTML = "";
+      for (const h of bundle.hypotheses) {
+        const row = document.createElement("div");
+        row.className = "hypo-row";
+        row.innerHTML = `<span>${h.name}</span><span class="badge ${h.matched ? "ok" : "bad"}">${h.matched ? "MATCH" : "MISMATCH"} (${h.computed})</span>`;
+        hypoList.appendChild(row);
+      }
+
+      renderSchemaTable(bundle.schema);
+      renderHexGrid();
+    }
+
+    function updateRelicMaskBadge() {
+      let mask = 0;
+      document.querySelectorAll("#relicGrid input[type=checkbox]").forEach(cb => {
+        if (cb.checked) mask |= (1 << Number(cb.dataset.bit));
+      });
+      document.getElementById("relicMaskBadge").textContent = "0x" + mask.toString(16).padStart(8, "0").toUpperCase();
+    }
+
+    function toggleDecryptView(forceVal = null) {
+      showDecrypted = forceVal === null ? !showDecrypted : forceVal;
+      syncDragonFromAppState();
+      document.getElementById("toggleDecryptBtn").textContent =
+        showDecrypted ? "View: Decrypted" : "View: Encrypted";
+      document.getElementById("xorShieldBtn").textContent =
+        showDecrypted ? "Lock XOR Shield" : "Unlock XOR Shield";
+      const vb = document.getElementById("vaultModeBadge");
+      vb.textContent = showDecrypted ? "XOR Shield: Unlocked" : "XOR Shield: Locked";
+      vb.className = "badge " + (showDecrypted ? "ok" : "");
+      const lp = document.getElementById("ovLockPill");
+      lp.textContent = showDecrypted ? "Plaintext Revealed" : "XOR Protected";
+      lp.className = "badge " + (showDecrypted ? "ok" : "warn");
+      if (selectedOffset !== null) selectOffset(selectedOffset);
+      else renderHexGrid();
+    }
+
+    function bytesToB64(byteArr) {
+      let bin = "";
+      for (let i = 0; i < byteArr.length; i++) bin += String.fromCharCode(byteArr[i]);
+      return btoa(bin);
+    }
+
+    async function inspectRawBytes(rawArr, toastMsg = null, opts = {}) {
+      const res = await fetch("/api/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_b64: bytesToB64(rawArr) }),
+      });
+      const data = await res.json();
+      if (data.error) {
+        showToast("Error: " + data.error);
+        return;
+      }
+      renderBundle(data, opts);
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    async function patchSelectedByte() {
+      if (!currentBundle || selectedOffset === null) {
+        showToast("Click any byte in the hex grid first.");
+        return;
+      }
+      const hexStr = document.getElementById("rawByteInput").value.trim();
+      if (!/^[0-9a-fA-F]{1,2}$/.test(hexStr)) {
+        showToast("Enter a valid 2-digit hex byte (00-FF).");
+        return;
+      }
+      const targetVal = parseInt(hexStr, 16);
+      const rawArr = [...currentBundle.raw_bytes];
+      if (showDecrypted && selectedOffset >= 0x10 && selectedOffset < 0x78) {
+        const curDec = currentBundle.decrypted_bytes[selectedOffset];
+        rawArr[selectedOffset] ^= (curDec ^ targetVal);
+      } else {
+        rawArr[selectedOffset] = targetVal;
+      }
+      await inspectRawBytes(
+        rawArr,
+        `Patched 0x${selectedOffset.toString(16).padStart(2,"0").toUpperCase()} without updating checksums`,
+        { flashChanges: true, tamperOffset: selectedOffset }
+      );
+    }
+
+    async function simulateTamper() {
+      if (!currentBundle) return;
+      const rawArr = [...currentBundle.raw_bytes];
+      rawArr[0x30] ^= 0xFF;
+      selectedOffset = 0x30;
+      await inspectRawBytes(rawArr, "Tampered byte 0x30 (Gold). Checksums now fail.", { tamperOffset: 0x30 });
+    }
+
+    async function loadSamplesList() {
+      const res = await fetch("/api/samples");
+      const data = await res.json();
+      const sel = document.getElementById("sampleSelect");
+      const selA = document.getElementById("diffSampleA");
+      const selB = document.getElementById("diffSampleB");
+      sel.innerHTML = "";
+      selA.innerHTML = '<option value="current">Current Active Buffer</option>';
+      selB.innerHTML = '<option value="current">Current Active Buffer</option>';
+
+      for (const name of data.samples) {
+        const label = prettySample(name);
+        for (const box of [sel, selA, selB]) {
+          const opt = document.createElement("option");
+          opt.value = name;
+          opt.textContent = label;
+          box.appendChild(opt);
+        }
+      }
+      if (data.samples.length >= 2) {
+        selA.value = data.samples[0];
+        selB.value = data.samples[1];
+      }
+      if (data.samples.length > 0) {
+        await loadSample(data.samples[0], false);
+      }
+    }
+
+    async function loadSample(name, notify = true) {
+      currentFilename = name;
+      const res = await fetch("/api/sample/" + encodeURIComponent(name));
+      renderBundle(await res.json());
+      if (notify) showToast(`Loaded ${prettySample(name)}`);
+    }
+
+    function loadSelectedSample() {
+      const sel = document.getElementById("sampleSelect");
+      if (sel.value) loadSample(sel.value);
+    }
+
+    function applyPreset(kind) {
+      if (!currentBundle) return;
+      if (kind === "starter") {
+        document.getElementById("fLevel").value = 5;
+        document.getElementById("fHp").value = 180;
+        document.getElementById("fMaxHp").value = 180;
+        document.getElementById("fAttack").value = 24;
+        document.getElementById("fGold").value = 500;
+        showToast("Preset loaded — click Patch & Re-Sign Save.");
+      } else if (kind === "boss") {
+        document.getElementById("fLevel").value = 35;
+        document.getElementById("fFloor").value = 20;
+        document.getElementById("fHp").value = 820;
+        document.getElementById("fMaxHp").value = 820;
+        document.getElementById("fAttack").value = 140;
+        document.getElementById("fDefense").value = 95;
+        document.getElementById("fGold").value = 25000;
+        showToast("Boss Ready preset loaded — click Patch & Re-Sign Save.");
+      } else if (kind === "relics") {
+        document.querySelectorAll("#relicGrid input[type=checkbox]").forEach(cb => cb.checked = true);
+        updateRelicMaskBadge();
+        showToast("All 8 relics checked — click Patch & Re-Sign Save.");
+      } else if (kind === "seed") {
+        const randSeed = Math.floor(Math.random() * 0xEFFFFFFF) + 0x10000000;
+        document.getElementById("fXorSeed").value = "0x" + randSeed.toString(16).toUpperCase();
+        showToast("New XOR seed generated — click Patch & Re-Sign Save.");
+      }
+    }
+
+    async function applyEdits() {
+      if (!currentBundle) return;
+      let relicMask = 0;
+      document.querySelectorAll("#relicGrid input[type=checkbox]").forEach(cb => {
+        if (cb.checked) relicMask |= (1 << Number(cb.dataset.bit));
+      });
+      const bagCounts = [];
+      document.querySelectorAll("#bagGrid input").forEach(inp => {
+        bagCounts[Number(inp.dataset.slot)] = Number(inp.value) || 0;
+      });
+      const seedParsed = Number(document.getElementById("fXorSeed").value);
+      const edits = {
+        header: {
+          difficulty: Number(document.getElementById("fDifficulty").value),
+          playtime_sec: Number(document.getElementById("fPlaytimeSec").value),
+          xor_seed: Number.isFinite(seedParsed) ? seedParsed : currentBundle.parsed.header.xor_seed,
+        },
+        hero: {
+          hero_name: document.getElementById("fHeroName").value,
+          level: Number(document.getElementById("fLevel").value),
+          floor: Number(document.getElementById("fFloor").value),
+          hp: Number(document.getElementById("fHp").value),
+          max_hp: Number(document.getElementById("fMaxHp").value),
+          attack: Number(document.getElementById("fAttack").value),
+          defense: Number(document.getElementById("fDefense").value),
+          xp: Number(document.getElementById("fXp").value),
+          gold: Number(document.getElementById("fGold").value),
+          monsters_slain: Number(document.getElementById("fMonstersSlain").value),
+          steps_taken: Number(document.getElementById("fStepsTaken").value),
+        },
+        inventory: { relic_mask: relicMask, bag_counts: bagCounts },
+      };
+      const res = await fetch("/api/edit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_b64: currentBundle.raw_b64, edits }),
+      });
+      renderBundle(await res.json(), { flashChanges: true });
+      showToast("Save patched, encrypted & re-signed.");
+    }
+
+    async function repairCurrentSave() {
+      if (!currentBundle) return;
+      const res = await fetch("/api/repair", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_b64: currentBundle.raw_b64 }),
+      });
+      renderBundle(await res.json());
+      showToast("Checksums repaired (CRC-32 & Rolling-16 valid).");
+    }
+
+    async function resolveDiffB64(choice) {
+      if (choice === "current") return currentBundle.raw_b64;
+      const res = await fetch("/api/sample/" + encodeURIComponent(choice));
+      const data = await res.json();
+      return data.raw_b64;
+    }
+
+    async function runDiffLab() {
+      if (!currentBundle) return;
+      const choiceA = document.getElementById("diffSampleA").value;
+      const choiceB = document.getElementById("diffSampleB").value;
+      const decrypt = document.getElementById("diffDecryptChk").checked;
+      const [rawA, rawB] = await Promise.all([resolveDiffB64(choiceA), resolveDiffB64(choiceB)]);
+      const diffRes = await fetch("/api/diff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ raw_a_b64: rawA, raw_b_b64: rawB, decrypt }),
+      });
+      const data = await diffRes.json();
+      const box = document.getElementById("diffResults");
+      if (!data.hunks.length) {
+        box.innerHTML = `<div class="diff-hunk">Identical ${decrypt ? "decrypted" : "raw"} buffers — 0 differences.</div>`;
+        return;
+      }
+      box.innerHTML = data.hunks.map(h =>
+        `<div class="diff-hunk">
+          <div style="margin-bottom:4px;">
+            <strong style="color:var(--accent);">${h.offset}</strong> (+${h.length}B)
+            <span class="badge">${h.fields.map(prettyField).join(", ")}</span>
+          </div>
+          <div><span style="color:var(--bad);">A:</span> ${h.bytes_a}</div>
+          <div><span style="color:var(--ok);">B:</span> ${h.bytes_b}</div>
+        </div>`
+      ).join("");
+    }
+
+    async function guideStepDecrypt() {
+      await loadSample("starter_hero.sav", false);
+      jumpToStudioLayer(2);
+      toggleDecryptView(true);
+      showToast("Exercise 1: XOR shield unlocked.");
+    }
+
+    async function guideStepTamper() {
+      await loadSample("starter_hero.sav", false);
+      switchTab("tab-overview");
+      document.getElementById("studio").scrollIntoView({ behavior: "smooth" });
+      await simulateTamper();
+    }
+
+    async function guideStepDiff() {
+      switchTab("tab-diff");
+      document.getElementById("studio").scrollIntoView({ behavior: "smooth" });
+      document.getElementById("diffDecryptChk").checked = true;
+      await runDiffLab();
+      showToast("Exercise 3: Diff scan complete.");
+    }
+
+    function downloadSave() {
+      if (!currentBundle) return;
+      const binStr = atob(currentBundle.raw_b64);
+      const arr = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) arr[i] = binStr.charCodeAt(i);
+      const blob = new Blob([arr], { type: "application/octet-stream" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = currentFilename.replace(".sav", "").replace(/_/g, "-") + "-patched.sav";
+      a.click();
+      showToast("Exported patched .sav file");
+    }
+
+    document.getElementById("fileInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      currentFilename = file.name;
+      const buf = new Uint8Array(await file.arrayBuffer());
+      await inspectRawBytes(buf, `Loaded ${file.name}`);
+    });
+
+    document.querySelectorAll(".tilt-3d").forEach(card => {
+      card.addEventListener("pointermove", (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        card.style.transform = `perspective(1000px) rotateX(${(-y * 4).toFixed(2)}deg) rotateY(${(x * 4).toFixed(2)}deg)`;
+      });
+      card.addEventListener("pointerleave", () => {
+        card.style.transform = "";
+      });
+    });
+
+    // Tactile click ripple & telemetry pop
+    document.addEventListener("pointerdown", (e) => {
+      const host = e.target.closest("button, .cta-link, .arch-card, .explain-card");
+      if (!host) return;
+      const rect = host.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const rip = document.createElement("span");
+      rip.className = "click-ripple";
+      rip.style.width = rip.style.height = size + "px";
+      rip.style.left = (e.clientX - rect.left - size / 2) + "px";
+      rip.style.top = (e.clientY - rect.top - size / 2) + "px";
+      host.appendChild(rip);
+      setTimeout(() => rip.remove(), 520);
+    });
+
+    // Scroll progress bar
+    window.addEventListener("scroll", () => {
+      const max = Math.max(1, document.body.scrollHeight - window.innerHeight);
+      const pct = Math.min(100, (window.scrollY / max) * 100);
+      const bar = document.getElementById("scrollProgress");
+      if (bar) bar.style.width = pct.toFixed(2) + "%";
+    }, { passive: true });
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("visible");
+          const id = entry.target.id;
+          window.GameForge3D.setActiveSection(id);
+          document.querySelectorAll(".nav-links a, .scroll-rail .rail-dot").forEach(a => {
+            a.classList.toggle("active", a.getAttribute("href") === "#" + id);
+          });
+        }
+      });
+    }, { threshold: 0.22 });
+    document.querySelectorAll("section.site-section").forEach(s => observer.observe(s));
+
+    window.GameForge3D.onCubeHover((offset, val, isLocked) => {
+      const pill = document.getElementById("stageLayerPill");
+      if (!pill) return;
+      if (offset === null) {
+        pill.textContent = "Hover a plate to inspect byte";
+        return;
+      }
+      const offHex = "0x" + offset.toString(16).padStart(2, "0").toUpperCase();
+      const valHex = "0x" + val.toString(16).padStart(2, "0").toUpperCase();
+      const ch = (val >= 32 && val < 127) ? ` '${String.fromCharCode(val)}'` : "";
+      const meta = currentBundle ? regionForOffset(offset, currentBundle.schema) : null;
+      const fname = meta ? prettyField(meta.name) : "Payload";
+      pill.textContent = `${offHex} = ${valHex}${ch} (${fname} · ${isLocked ? "Raw" : "Plain"})`;
+    });
+
+    window.GameForge3D.init();
+    loadSamplesList();
+  </script>
+</body>
+</html>

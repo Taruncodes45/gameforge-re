@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "saveforge-re"
+version = "1.0.0"
+description = "Binary game save reverse-engineering suite with differential analyzer, checksum solver, CLI, and interactive web hex/struct editor."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+  { name = "Tarun" }
+]
+keywords = [
+  "reverse-engineering",
+  "binary-analysis",
+  "game-save-editor",
+  "checksum-solver",
+  "hex-viewer",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Education",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Security",
+]
+dependencies = []
+
+[project.scripts]
+saveforge = "saveforge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["saveforge*", "game*"]
+
+[tool.setuptools.package-data]
+saveforge = ["static/*"]
